@@ -656,7 +656,7 @@ function buscaHtml(){
     ${n?`<div class="list">${rows.join("")}</div>`:`<div class="empty"><b>Nada encontrado</b>Tente outra palavra${S.buscaTodos?"":" ou veja em Todos os meses"}.</div>`}
     ${S.buscaTodos&&n?`<p class="note">Em "Todos os meses", compras parceladas aparecem uma vez, com o valor total.</p>`:""}</section>`;
 }
-const isDiaADia=i=>i.tipo!=="receita"&&!i.fixo&&!i.parcela&&i.src!=="c";
+const isDiaADia=i=>i.tipo!=="receita"&&!i.fixo&&!i.parcela&&i.src!=="c"&&!((S.config.foraDia||[]).includes(i.cat));
 function tetoHtml(items){
   const teto=+S.config.teto||0;if(!teto)return"";
   const gasto=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);
