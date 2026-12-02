@@ -564,7 +564,7 @@ function normalize(c){c=JSON.parse(JSON.stringify(c||{}));return{
   fixos:Array.isArray(c.fixos)?c.fixos:[],
   teto:c.teto===undefined||c.teto===null?175000:Math.max(0,+c.teto||0),
   caixinhas:Array.isArray(c.caixinhas)?c.caixinhas:[],
-  guardar:c.guardar&&typeof c.guardar==="object"?c.guardar:{},guardarPadrao:+c.guardarPadrao||0,guardarMeta:c.guardarMeta||"reserva",catLim:c.catLim&&typeof c.catLim==="object"?c.catLim:{},catLimMes:c.catLimMes&&typeof c.catLimMes==="object"?c.catLimMes:{},compart:c.compart&&typeof c.compart==="object"?c.compart:{nome:"Cartão Rosinha",limite:60000,desde:"2026-11"},pagos:c.pagos&&typeof c.pagos==="object"?c.pagos:{},
+  guardar:c.guardar&&typeof c.guardar==="object"?c.guardar:{},guardarPadrao:+c.guardarPadrao||0,guardarMeta:c.guardarMeta||"reserva",catLim:c.catLim&&typeof c.catLim==="object"?c.catLim:{},catLimMes:c.catLimMes&&typeof c.catLimMes==="object"?c.catLimMes:{},compart:c.compart&&typeof c.compart==="object"?c.compart:{nome:"Cartão Rosinha",limite:60000,desde:"2026-11"},pagos:c.pagos&&typeof c.pagos==="object"?c.pagos:{},foraDia:Array.isArray(c.foraDia)?c.foraDia:[],
   metas:Array.isArray(c.metas)&&c.metas.length?c.metas:[{id:"reserva",nome:"Reserva",meta:0,inicial:0,depositos:[]},{id:"casa",nome:"Casa com a Rosinha",meta:0,inicial:0,depositos:[]}]}}
 function loadCache(){
   const c=LS.get("cm.config",null);if(c)S.config=normalize(c);
