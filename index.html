@@ -667,14 +667,14 @@ function tetoHtml(items){
   if(S.month===ymOf(hoje)&&resta>0){const [y,m,d]=hoje.split("-").map(Number);const fim=new Date(y,m,0).getDate();const dias=fim-d+1;extra=` · ${money(Math.floor(resta/dias))} por dia até o fim do mês`}
   const msg=st==="over"?`Você passou ${money(-resta)} do teto`:st==="warn"?`Atenção: ${Math.round(pct)}% do teto usado`:`Restam ${money(resta)}`;
   return`<button class="teto ${st}" id="teto-open" aria-label="Teto do dia a dia: ${esc(msg)}">
-    <span class="teto-top"><span class="teto-lbl">Dia a dia</span><span class="teto-val num"><b>${money(gasto)}</b> de ${money(teto)}</span></span>
+    <span class="teto-top"><span class="teto-lbl">Mensal</span><span class="teto-val num"><b>${money(gasto)}</b> de ${money(teto)}</span></span>
     <span class="teto-bar"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i><em style="left:80%"></em></span>
     <span class="teto-msg num">${st!=="ok"?"⚠ ":""}${esc(msg)}${extra}</span>${streakHtml()}</button>`;
 }
 function tetoSheet(){
   const items=monthItems(S.month).filter(isDiaADia).sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   const teto=+S.config.teto||0,gasto=items.reduce((a,i)=>a+i.valor,0);
-  openSheet(`<div class="cat-head"><h3>Dia a dia</h3></div>
+  openSheet(`<div class="cat-head"><h3>Mensal</h3></div>
     <div><div class="cat-total num">${money(gasto)}</div><div class="note">de ${money(teto)} em ${ymLabel(S.month)} · compras à vista, sem contas fixas e parcelas</div></div>
     ${items.length?`<div class="list">${items.map(i=>cardItemRow(i,(formaById(i.forma)||{}).nome)).join("")}</div>`:`<div class="empty"><b>Nenhuma compra do dia a dia em ${ymLabel(S.month)}</b></div>`}
     <p class="note">Para mudar o valor do teto, vá em Ajustes.</p>
@@ -861,7 +861,7 @@ function gastarHtml(items){
   // linha do teto (abre a lista do dia a dia)
   let tetoH="";
   if(teto){const pct=c.dd/teto*100,ts=pct>=100?"over":pct>=80?"warn":"ok";
-    tetoH=`<button class="qp-teto ${ts}" id="teto-open" aria-label="Ver compras do dia a dia"><span class="teto-top"><span class="teto-lbl">Dia a dia</span><span class="teto-val num"><b>${money(c.dd)}</b> de ${money(teto)}</span></span>
+    tetoH=`<button class="qp-teto ${ts}" id="teto-open" aria-label="Ver compras do dia a dia"><span class="teto-top"><span class="teto-lbl">Mensal</span><span class="teto-val num"><b>${money(c.dd)}</b> de ${money(teto)}</span></span>
       <span class="teto-bar"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i><em style="left:80%"></em></span>${streakHtml()}</button>`}
   // detalhes
   let det="";
@@ -871,7 +871,7 @@ function gastarHtml(items){
     const tips=[meta?tip("Cumprir a meta",pd(orcMeta),"meta"):"",teto?tip("Ficar no teto",pd(teto),"teto"):"",tip("Não ficar negativo",pd(base),"zero")].join("");
     const guarda=res-cxm;
     det=`<details class="qp-more"${S.qpOpen?" open":""}><summary>Previsão e detalhes</summary><div class="qp-body">
-      <div>Nesse ritmo (<b class="num">${money(c.ritmo)}/dia</b>) o mês fecha em <b class="num ${res<0?"negtxt":""}">${res<0?"−":"+"} ${money(Math.abs(res))}</b>. Dia a dia previsto: <b class="num">${money(c.projDia)}</b>${teto?` de ${money(teto)} do teto`:""}.</div>
+      <div>Nesse ritmo (<b class="num">${money(c.ritmo)}/dia</b>) o mês fecha em <b class="num ${res<0?"negtxt":""}">${res<0?"−":"+"} ${money(Math.abs(res))}</b>. Mensal previsto: <b class="num">${money(c.projDia)}</b>${teto?` de ${money(teto)} do teto`:""}.</div>
       ${meta?`<div>${guarda>=meta?`No ritmo atual você guarda <b class="num">${money(guarda)}</b> ✓`:guarda>0?`No ritmo atual você guarda só <b class="num">${money(guarda)}</b> de ${money(meta)}.`:`No ritmo atual não sobra nada para guardar.`}</div>`:""}
       <div class="qp-tips">${tips}</div>
       <p class="note" style="margin:0">${cxm?`Já desconta ${money(cxm)} das caixinhas. `:""}A previsão usa sua média de ${c.dia} ${c.dia===1?"dia":"dias"}${c.grandes.length?" (compras acima de R$ 150 contam uma vez só)":""}. Faltam ${c.rest} ${c.rest===1?"dia":"dias"}. O valor principal é o menor dos limites acima.</p>
@@ -1270,10 +1270,10 @@ function renderDesk(){
   return`<div class="dk">${deskSide()}<main class="dk-main">
   <header class="dk-top"><div class="dk-month"><button class="iconbtn" id="prev" aria-label="Mês anterior">‹</button><label class="dk-mpick" title="Escolher mês"><h1>${esc(MESES[+ym.slice(5)-1])} <span>${ym.slice(0,4)}</span></h1><span class="dk-caret">▾</span><input type="month" id="dk-mpick" value="${ym}" aria-label="Escolher mês e ano"></label>${ym!==ymOf(today())?`<button class="iconbtn dk-hoje" id="dk-hoje" title="Voltar para o mês atual">Hoje</button>`:""}<button class="iconbtn" id="next" aria-label="Próximo mês">›</button></div>
     <div class="dk-acts"><span class="status ${st.cls}" id="syncpill"><span class="sdot"></span><span id="synctext">${esc(st.t)}</span></span><button class="btn dk-add" id="dk-add">+ Adicionar gasto</button></div></header>
-  ${(()=>{const now=today(),cur=ym===ymOf(now),fim=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),dRest=cur?Math.max(1,fim-+now.slice(8,10)+1):0,resta=ent-tot-inv,pct=ent?tot/ent*100:0,teto=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);return`<section class="dk-box dk-hero"><div class="hero-row"><div><small>Gastei no mês</small><b class="num">${money(tot)}</b></div><div><small>Ainda tenho</small><b class="num ${resta<0?"neg":"ok"}">${money(resta)}</b></div></div><span class="hero-bar"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><div class="hero-sub">${Math.round(pct)}% de ${money(ent)} que entraram${cur&&resta>0?` · ~${money(Math.floor(resta/dRest))}/dia nos ${dRest} dias que faltam`:""}</div>${teto?`<div class="hero-sub">Dia a dia: <b>${money(dd)}</b> de ${money(teto)} · ${dd<=teto?"resta "+money(teto-dd):"passou "+money(dd-teto)}</div>`:""}</section>`})()}<div class="dk-grid"><div class="dk-left">
+  ${(()=>{const now=today(),cur=ym===ymOf(now),fim=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),dRest=cur?Math.max(1,fim-+now.slice(8,10)+1):0,resta=ent-tot-inv,pct=ent?tot/ent*100:0,teto=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);return`<section class="dk-box dk-hero"><div class="hero-row"><div><small>Gastei no mês</small><b class="num">${money(tot)}</b></div><div><small>Ainda tenho</small><b class="num ${resta<0?"neg":"ok"}">${money(resta)}</b></div></div><span class="hero-bar"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><div class="hero-sub">${Math.round(pct)}% de ${money(ent)} que entraram${cur&&resta>0?` · ~${money(Math.floor(resta/dRest))}/dia nos ${dRest} dias que faltam`:""}</div>${teto?`<div class="hero-sub">Mensal: <b>${money(dd)}</b> de ${money(teto)} · ${dd<=teto?"resta "+money(teto-dd):"passou "+money(dd-teto)}</div>`:""}</section>`})()}<div class="dk-grid"><div class="dk-left">
     <section class="dk-box dk-gasto"><div class="dk-g1"><div><h3>Gasto do mês</h3><div class="dk-big num">${money(tot)}</div>
       <div class="dk-sub">${ant?`<b class="${pct>0?"up":"down"}">${pct>0?"▲":"▼"} ${Math.abs(pct)}%</b> em relação a ${esc(MESES[+addM(ym,-1).slice(5)-1].toLowerCase())} (${money(ant)})`:"&nbsp;"}</div>
-      <div class="dk-io"><button id="ext-open" class="dk-io-r"><span>Entradas</span><b class="num">${money(ent)} ›</b></button>${(()=>{const el=+S.config.extraLim||0;if(!el)return"";const ec=S.config.extraCats||[];const g=items.filter(i=>i.tipo!=="receita"&&!i.fixo&&!i.parcela&&i.src!=="c"&&ec.includes(i.cat)).reduce((a,i)=>a+i.valor,0);return`<div class="dk-io-r"><span>Extras (Rosinha, lazer, outros)</span><b class="num ${g>el?"neg":""}">${money(g)} / ${money(el)}</b></div>`})()}${(()=>{const tt=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);return`<div class="dk-io-r"><span>Mês</span><b class="num ${tt&&dd>tt?"neg":""}">${money(dd)} / ${money(tt)}</b></div>`})()}<div class="dk-io-r"><span>Pendente</span><b class="num ${ent-tot-inv<0?"neg":"ok"}">${money(ent-tot-inv)}</b></div></div></div>
+      <div class="dk-io"><button id="ext-open" class="dk-io-r"><span>Entradas</span><b class="num">${money(ent)} ›</b></button>${(()=>{const desp=items.filter(i=>i.tipo!=="receita"&&i.src!=="c");const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));const fxv=desp.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest").reduce((a,i)=>a+i.valor,0);const alu=desp.filter(i=>i.fixo&&isAlu(i)).reduce((a,i)=>a+i.valor,0);const pv=desp.filter(i=>i.parcela).reduce((a,i)=>a+i.valor,0);const tt=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);const R=(l,v,c)=>`<div class="dk-io-r"><span>${l}</span><b class="num ${c||""}">${v}</b></div>`;return R("Fixo",money(fxv))+R("Total parcelas",money(pv))+`<button id="teto-open" class="dk-io-r"><span>Mensal</span><b class="num ${tt&&dd>tt?"neg":""}">${money(dd)} / ${money(tt)} ›</b></button>`+(alu?R("Aluguel",money(alu)):"")})()}<div class="dk-io-r"><span>Pendente</span><b class="num ${ent-tot-inv<0?"neg":"ok"}">${money(ent-tot-inv)}</b></div></div></div>
       <div class="dk-year"><small>Gasto por mês em ${y} · média ${money(media)}</small><div class="dk-bars">${barras}</div></div></div>
       <div class="dk-stack"><i style="flex:${fx};background:var(--c0)"></i><i style="flex:${par};background:var(--c1)"></i><i style="flex:${av};background:var(--free)"></i></div>
       <div class="dk-leg"><div data-dkleg="fx"><span style="background:var(--c0)"></span>Fixos<b class="num">${money(fx)}</b><small>${P(fx)}% do mês</small></div><div data-dkleg="par"><span style="background:var(--c1)"></span>Parcelas<b class="num">${money(par)}</b><small>${P(par)}% do mês</small></div><div data-dkleg="card"><span style="background:var(--pos)"></span>Mensal<b class="num">${money(noCard)}</b><small>${P(noCard)}% do mês</small></div></div></section>
@@ -1313,7 +1313,7 @@ function extratoSheet(){
   const pc=v=>E?Math.round(v/E*100)+"%":"";
   const lista=(arr,f)=>arr.length?`<div class="list">${arr.map(i=>cardItemRow(i,f?f(i):(formaById(i.forma)||{}).nome)).join("")}</div>`:"";
   const sec=(t,v,extra)=>`<div class="ext-sec"><h2>${t}</h2><b class="num">${money(v)}${extra?` <span class="note">${extra}</span>`:""}</b></div>`;
-  const seg=[[I,"var(--pos)","Investido"],[F,"var(--c0)","Fixos"],[P,"var(--c1)","Parcelas"],[D,"var(--c2)","Dia a dia"]];
+  const seg=[[I,"var(--pos)","Investido"],[F,"var(--c0)","Fixos"],[P,"var(--c1)","Parcelas"],[D,"var(--c2)","Mensal"]];
   const resv=ym>=ymOf(today())&&teto?Math.max(0,teto-D):0,sob=res-resv,livre=Math.max(0,sob),totBar=Math.max(E,SAI+resv,1);
   openSheet(`<h3>Entradas e saídas · ${esc(ymLabel(ym))}</h3>
     <div class="ext-res"><div><span>Entrou</span><b class="num" style="color:var(--pos)">${money(E)}</b></div><div><span>Saiu</span><b class="num" style="color:var(--neg)">${money(SAI)}</b></div><div><span>Sobra</span><b class="num ${sob<0?"negtxt":""}">${money(sob)}</b></div></div>
@@ -1324,9 +1324,9 @@ function extratoSheet(){
     ${inv.length?sec("Investimentos",I,pc(I)+" da renda")+lista(inv,i=>{const m=(S.config.metas||[]).find(x=>x.id===fixoBy(i.id).meta);return m?"→ "+m.nome:"Investimento"}):""}
     ${fix.length?sec("Contas fixas",F,pc(F)+" da renda")+lista(fix):""}
     ${par.length?sec("Parcelas",P,pc(P)+" da renda")+lista(par):""}
-    ${sec("Dia a dia",D,teto?"de "+money(teto)+" do teto":"")}
+    ${sec("Mensal",D,teto?"de "+money(teto)+" do teto":"")}
     ${cats.length?`<div class="list">${cats.map(([k,a,v])=>{const c=catById(k);return`<details class="ext-cat"><summary><span class="dot" style="background:${catColor(k)}"></span><span class="n">${esc(c?c.nome:"Outros")}<small>${a.length} ${a.length===1?"compra":"compras"}</small></span><b class="num">${money(v)}</b></summary>${a.map(i=>cardItemRow(i,(formaById(i.forma)||{}).nome)).join("")}</details>`}).join("")}</div>`:`<div class="empty"><b>Nenhuma compra do dia a dia ainda</b></div>`}
-    <p class="note">Toque num item para corrigir. Dia a dia = compras à vista, sem fixos e parcelas.</p>
+    <p class="note">Toque num item para corrigir. Mensal = compras à vista, sem fixos e parcelas.</p>
     <button class="btn ghost" id="cat-close" style="width:100%">Fechar</button>`,root=>{
     root.addEventListener("click",e=>{
       if(e.target.closest("#cat-close")){S.returnCat=null;closeSheet();return}
@@ -1391,10 +1391,10 @@ function renderPainel(){
     if(m.ent)g1+=`<line x1="${(cx-band/2+2).toFixed(1)}" x2="${(cx+band/2-2).toFixed(1)}" y1="${y(m.ent).toFixed(1)}" y2="${y(m.ent).toFixed(1)}" class="s-ent"/>`;
     if(m.ym===hoje)g1+=`<text x="${cx.toFixed(1)}" y="${H-B+22}" text-anchor="middle" class="ch-ax ch-now">hoje</text>`;
     if(k%2===0||m.ym===hoje)g1+=`<text x="${cx.toFixed(1)}" y="${H-B+12}" text-anchor="middle" class="ch-ax${m.ym===hoje?" ch-now":""}">${lab(m.ym)}</text>`;
-    g1+=`<rect x="${(cx-band/2).toFixed(1)}" y="${T}" width="${band.toFixed(1)}" height="${H-T-B}" fill="transparent" data-tip="${tip(`${ymLabel(m.ym)}\nEntradas: ${money(m.ent)}\nFixos: ${money(m.fix)}\nParcelas: ${money(m.par)}\nDia a dia: ${money(m.dia)}${m.prev?` (+ ${money(m.prev)} reservado)`:""}\nSobra livre: ${money(m.livre)}`)}"/>`});
+    g1+=`<rect x="${(cx-band/2).toFixed(1)}" y="${T}" width="${band.toFixed(1)}" height="${H-T-B}" fill="transparent" data-tip="${tip(`${ymLabel(m.ym)}\nEntradas: ${money(m.ent)}\nFixos: ${money(m.fix)}\nParcelas: ${money(m.par)}\nMensal: ${money(m.dia)}${m.prev?` (+ ${money(m.prev)} reservado)`:""}\nSobra livre: ${money(m.livre)}`)}"/>`});
   const chart1=`<section class="block"><h2>Para onde vai a renda</h2><div class="chart-card">
     <p class="ch-title">${(()=>{const pf=futuros.slice(1),mais=pf.length?pf.reduce((a,b)=>b.livre>a.livre?b:a):null;return mais?`Melhor mês: ${esc(ymLabel(mais.ym))}, sobra livre de ${money(mais.livre)}`:"Entradas e saídas por mês"})()}</p>
-    <div class="ch-leg"><span><i class="lg s-fix"></i>Fixos</span><span><i class="lg s-par"></i>Parcelas</span><span><i class="lg s-dia"></i>Dia a dia</span><span><i class="lg s-dia" style="opacity:.32"></i>Reservado</span><span><i class="lg-line"></i>Entradas</span></div>
+    <div class="ch-leg"><span><i class="lg s-fix"></i>Fixos</span><span><i class="lg s-par"></i>Parcelas</span><span><i class="lg s-dia"></i>Mensal</span><span><i class="lg s-dia" style="opacity:.32"></i>Reservado</span><span><i class="lg-line"></i>Entradas</span></div>
     <svg viewBox="0 0 ${W} ${H+12}" class="ch" role="img" aria-label="Entradas e saídas por mês">${g1}</svg>
     <p class="note">O espaço entre a barra e o traço de entradas é o que sobra. "Reservado" é o teto do dia a dia que ainda não foi gasto. Toque numa coluna para ver os valores.</p>
     <details class="ch-tab"><summary>Ver em tabela</summary><div class="sim-tab"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Sobra livre</th></tr></thead><tbody>${meses.map(m=>`<tr><td>${ymShort(m.ym)}</td><td class="num">${money(m.ent)}</td><td class="num">${money(m.fix+m.par+m.dia+m.prev)}</td><td class="num"><b class="${m.livre<0?"negtxt":""}">${money(m.livre)}</b></td></tr>`).join("")}</tbody></table></div></details>
@@ -1603,7 +1603,7 @@ function previsaoHtml(items){
   return`<section class="prev ${st}" aria-label="Previsão do mês">
     <div class="prev-top"><span class="prev-lbl">Previsão do mês</span><span class="prev-r">ritmo de ${money(ritmo)}/dia</span></div>
     <div class="prev-val num ${res<0?"negtxt":""}">${res<0?"−":"+"} ${money(Math.abs(res))}</div>
-    <div class="prev-s">${res<0?"Nesse ritmo o mês fecha no vermelho.":"Nesse ritmo o mês fecha no azul."} Dia a dia previsto: <b class="num">${money(projDia)}</b>${teto?` de ${money(teto)} do teto`:""}.</div>
+    <div class="prev-s">${res<0?"Nesse ritmo o mês fecha no vermelho.":"Nesse ritmo o mês fecha no azul."} Mensal previsto: <b class="num">${money(projDia)}</b>${teto?` de ${money(teto)} do teto`:""}.</div>
     ${rest>0?`<div class="prev-tips"><div><span>Para ficar no teto</span><b class="num">${teto&&teto>dd?money(porDiaTeto)+"/dia":"teto já usado"}</b></div><div><span>Para não ficar negativo</span><b class="num ${porDiaZero<=0?"negtxt":""}">${porDiaZero>0?money(porDiaZero)+"/dia":"sem margem"}</b></div></div>`:""}
     <p class="note" style="margin:0">Conta fixos e parcelas do mês inteiro e projeta o dia a dia pela sua média de ${dia} dias${grandes.length?` (compras acima de R$ 150 contam uma vez só)`:""}. Faltam ${rest} ${rest===1?"dia":"dias"}.</p>
   </section>`;
@@ -2289,7 +2289,7 @@ function relatorioTxt(ym){
   const ant=addM(ym,-1),saiAnt=sum(monthItems(ant).filter(i=>i.tipo!=="receita"));
   if(saiAnt){const d=sai-saiAnt;L.push(`Saídas vs ${MESES[+ant.slice(5)-1].toLowerCase()}: ${d>0?"+":d<0?"−":""}${money(Math.abs(d))} (${d>=0?"+":"−"}${Math.abs(Math.round(d/saiAnt*100))}%)`)}
   const teto=+S.config.teto||0;
-  if(teto){const g=sum(desp.filter(isDiaADia));L.push("",`*Dia a dia:* ${money(g)} de ${money(teto)} · ${g>teto?"passou "+money(g-teto):"sobram "+money(teto-g)}`)}
+  if(teto){const g=sum(desp.filter(isDiaADia));L.push("",`*Mensal:* ${money(g)} de ${money(teto)} · ${g>teto?"passou "+money(g-teto):"sobram "+money(teto-g)}`)}
   const byC={};for(const i of desp){const k=i.cat||"outros";byC[k]=(byC[k]||0)+i.valor}
   const cats=Object.entries(byC).sort((a,b)=>b[1]-a[1]);
   if(cats.length){L.push("","*Por categoria*");for(const[k,v]of cats)L.push(`• ${(catById(k)||{nome:"Outros"}).nome}: ${money(v)} (${pct(v,sai)})`)}
