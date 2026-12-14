@@ -1273,7 +1273,7 @@ function renderDesk(){
   ${(()=>{const now=today(),cur=ym===ymOf(now),fim=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),dRest=cur?Math.max(1,fim-+now.slice(8,10)+1):0,resta=ent-tot-inv,pct=ent?tot/ent*100:0,teto=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);return`<section class="dk-box dk-hero"><div class="hero-row"><div><small>Gastei no mês</small><b class="num">${money(tot)}</b></div><div><small>Ainda tenho</small><b class="num ${resta<0?"neg":"ok"}">${money(resta)}</b></div></div><span class="hero-bar"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><div class="hero-sub">${Math.round(pct)}% de ${money(ent)} que entraram${cur&&resta>0?` · ~${money(Math.floor(resta/dRest))}/dia nos ${dRest} dias que faltam`:""}</div>${teto?`<div class="hero-sub">Mensal: <b>${money(dd)}</b> de ${money(teto)} · ${dd<=teto?"resta "+money(teto-dd):"passou "+money(dd-teto)}</div>`:""}</section>`})()}<div class="dk-grid"><div class="dk-left">
     <section class="dk-box dk-gasto"><div class="dk-g1"><div><h3>Gasto do mês</h3><div class="dk-big num">${money(tot)}</div>
       <div class="dk-sub">${ant?`<b class="${pct>0?"up":"down"}">${pct>0?"▲":"▼"} ${Math.abs(pct)}%</b> em relação a ${esc(MESES[+addM(ym,-1).slice(5)-1].toLowerCase())} (${money(ant)})`:"&nbsp;"}</div>
-      <div class="dk-io"><button id="ext-open" class="dk-io-r"><span>Entradas</span><b class="num">${money(ent)} ›</b></button>${(()=>{const desp=items.filter(i=>i.tipo!=="receita"&&i.src!=="c");const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));const fxv=desp.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest").reduce((a,i)=>a+i.valor,0);const alu=desp.filter(i=>i.fixo&&isAlu(i)).reduce((a,i)=>a+i.valor,0);const pv=desp.filter(i=>i.parcela).reduce((a,i)=>a+i.valor,0);const tt=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);const R=(l,v,c)=>`<div class="dk-io-r"><span>${l}</span><b class="num ${c||""}">${v}</b></div>`;return R("Fixo",money(fxv))+R("Total parcelas",money(pv))+`<button id="teto-open" class="dk-io-r"><span>Mensal</span><b class="num ${tt&&dd>tt?"neg":""}">${money(dd)} / ${money(tt)} ›</b></button>`+(alu?R("Aluguel",money(alu)):"")})()}<div class="dk-io-r"><span>Pendente</span><b class="num ${ent-tot-inv<0?"neg":"ok"}">${money(ent-tot-inv)}</b></div></div></div>
+      <div class="dk-io"><button id="ext-open" class="dk-io-r"><span>Entradas</span><b class="num">${money(ent)} ›</b></button>${(()=>{const desp=items.filter(i=>i.tipo!=="receita"&&i.src!=="c");const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));const fxv=desp.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest").reduce((a,i)=>a+i.valor,0);const alu=desp.filter(i=>i.fixo&&isAlu(i)).reduce((a,i)=>a+i.valor,0);const pv=desp.filter(i=>i.parcela).reduce((a,i)=>a+i.valor,0);const tt=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);const R=(l,v,c)=>`<div class="dk-io-r"><span>${l}</span><b class="num ${c||""}">${v}</b></div>`;const B=(k,l,v)=>`<button class="dk-io-r" data-bycard="${k}"><span>${l}</span><b class="num">${v} ›</b></button>`;return B("fixo","Fixo",money(fxv))+B("par","Total parcelas",money(pv))+`<button id="teto-open" class="dk-io-r"><span>Mensal</span><b class="num ${tt&&dd>tt?"neg":""}">${money(dd)} / ${money(tt)} ›</b></button>`+(alu?R("Aluguel",money(alu)):"")})()}<div class="dk-io-r"><span>Pendente</span><b class="num ${ent-tot-inv<0?"neg":"ok"}">${money(ent-tot-inv)}</b></div></div></div>
       <div class="dk-year"><small>Gasto por mês em ${y} · média ${money(media)}</small><div class="dk-bars">${barras}</div></div></div>
       <div class="dk-stack"><i style="flex:${fx};background:var(--c0)"></i><i style="flex:${par};background:var(--c1)"></i><i style="flex:${av};background:var(--free)"></i></div>
       <div class="dk-leg"><div data-dkleg="fx"><span style="background:var(--c0)"></span>Fixos<b class="num">${money(fx)}</b><small>${P(fx)}% do mês</small></div><div data-dkleg="par"><span style="background:var(--c1)"></span>Parcelas<b class="num">${money(par)}</b><small>${P(par)}% do mês</small></div><div data-dkleg="card"><span style="background:var(--pos)"></span>Mensal<b class="num">${money(noCard)}</b><small>${P(noCard)}% do mês</small></div></div></section>
@@ -1987,6 +1987,17 @@ function cardSheet(fid){
 
 /* ---------- sheet (bottom drawer) ---------- */
 const sheetRoot=document.getElementById("sheet-root");
+
+function byCardSheet(kind){
+  const ym=S.month,items=monthItems(ym).filter(i=>i.tipo!=="receita"&&i.src!=="c");
+  const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));
+  const sel=kind==="fixo"?items.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest"):kind==="fixoall"?items.filter(i=>i.fixo&&i.cat!=="invest"):items.filter(i=>i.parcela);
+  const g={};for(const i of sel){const k=i.forma||"outros";(g[k]=g[k]||[]).push(i)}
+  const tot=sel.reduce((a,i)=>a+i.valor,0);
+  const grupos=Object.entries(g).map(([k,ls])=>[k,ls,ls.reduce((a,i)=>a+i.valor,0)]).sort((a,b)=>b[2]-a[2]);
+  const html=grupos.map(([k,ls,t])=>`<div class="daylabel" style="display:flex;justify-content:space-between"><span>${esc((formaById(k)||{nome:k}).nome)}</span><b class="num">${money(t)}</b></div>${ls.sort((a,b)=>b.valor-a.valor).map(i=>`<div class="dk-io-r"><span>${esc(i.desc||i.nome||"")}${i.parcela?` <small style="color:var(--muted)">${esc(i.parcela)}</small>`:""}</span><b class="num">${money(i.valor)}</b></div>`).join("")}`).join("");
+  openSheet(`<div class="cat-head"><h3>${kind==="par"?"Parcelas":"Fixo"} por cartão</h3></div><div><div class="cat-total num">${money(tot)}</div><div class="note">${esc(MESES[+ym.slice(5)-1])} ${ym.slice(0,4)} · o que cai em cada cartão/conta</div></div>${html||'<div class="empty">Nada neste mês.</div>'}`);
+}
 function openSheet(html,bind){
   sheetRoot.innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
   document.getElementById("scrim").addEventListener("click",e=>{if(e.target.id==="scrim"){S.returnCat=null;closeSheet()}});
@@ -2217,6 +2228,7 @@ app.addEventListener("click",e=>{
   if(t.closest("#sim-open")){simSheet();return}
   if(t.closest("#compra-open")){compraSheet();return}
   if(t.closest("#rel-open")){relatorioSheet();return}
+  {const bk=t.closest("[data-bycard]");if(bk){byCardSheet(bk.dataset.bycard);return}}
   if(t.closest("#ext-open")||t.closest("#ext-open2")){extratoSheet();return}
   if(t.closest("#comp-open")){compSheet(S.month);return}
   const dkv=t.closest("[data-dkview]");if(dkv){S.view=dkv.dataset.dkview;render();window.scrollTo(0,0);return}
@@ -2238,7 +2250,7 @@ app.addEventListener("click",e=>{
   const co=t.closest("[data-catopen]");if(co){catSheet(co.dataset.catopen);return}
   const mp=t.closest(".dk-mpick");if(mp){try{mp.querySelector("input").showPicker()}catch(_){}return}
   if(t.closest("#dk-hoje")){S.month=ymOf(today());render();return}
-  const lg=t.closest("[data-dkleg]");if(lg){dkLegSheet(lg.dataset.dkleg);return}
+  const lg=t.closest("[data-dkleg]");if(lg){const q=lg.dataset.dkleg;if(q==="fx")byCardSheet("fixoall");else if(q==="par")byCardSheet("par");else dkLegSheet(q);return}
   if(t.closest("[data-mnew]")){lancForm(null);return}
   if(t.closest("#mlanc-ver")){const s=document.getElementById("mlanc-sec");if(s)s.scrollIntoView({behavior:"smooth",block:"start"});return}
   const fl=t.closest("[data-filter]");if(fl){if(fl.dataset.filter===COMP_ID){compSheet(S.month);return}cardSheet(fl.dataset.filter);return}
