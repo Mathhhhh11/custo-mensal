@@ -1686,10 +1686,42 @@ function metaCalc(m){
   const porMes={};for(const d of deps)porMes[d.mes]=(porMes[d.mes]||0)+(+d.valor||0);
   return{deps,guardado,ritmo,meta,falta,prev,porMes,span};
 }
+
+function renderSalario(tabs){
+  const y=S.month.slice(0,4),semAlu=!!S.salSemAlu,P=S.config.salarioPlano||{bruto:880000,inss:98809,ir:123955,empresa:124490,c6:0};
+  const liq=P.bruto-P.inss-P.ir-(P.c6||0);
+  const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));
+  const teto=+S.config.teto||0,sum=a=>a.reduce((x,i)=>x+i.valor,0);
+  const rows=[];for(let m=1;m<=12;m++){const ym=y+"-"+String(m).padStart(2,"0");const it=monthItems(ym);
+    const rec=it.filter(i=>i.tipo==="receita"),desp=it.filter(i=>i.tipo!=="receita"&&i.src!=="c");
+    const sal=sum(rec.filter(i=>i.fixo)),exL=rec.filter(i=>!i.fixo),ex=sum(exL);
+    const fx=sum(desp.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest")),alu=semAlu?0:sum(desp.filter(i=>i.fixo&&isAlu(i))),par=sum(desp.filter(i=>i.parcela)),inv=sum(desp.filter(i=>i.fixo&&i.cat==="invest"));
+    const dd=sum(it.filter(isDiaADia)),men=Math.max(teto,dd);
+    rows.push({ym,sal,ex,exD:exL.map(i=>i.desc).join(", "),ent:sal+ex,fx,par,alu,men,inv,livre:sal+ex-fx-par-alu-men-inv})}
+  const T=k=>rows.reduce((a,r)=>a+r[k],0);let ac=0;
+  const tr=rows.map(r=>{ac+=r.livre;return`<tr><td>${esc(MESES[+r.ym.slice(5)-1].slice(0,3))}</td><td>${money(r.sal)}</td><td title="${esc(r.exD)}">${r.ex?money(r.ex):"—"}</td><td>${money(r.fx)}</td><td>${money(r.par)}</td><td>${r.alu?money(r.alu):"—"}</td><td>${money(r.men)}</td><td>${money(r.inv)}</td><td class="${r.livre<0?"negtxt":""}"><b>${money(r.livre)}</b></td><td>${money(ac)}</td></tr>`}).join("");
+  const ext=rows.filter(r=>r.ex).map(r=>`<div class="dk-io-r"><span>${esc(MESES[+r.ym.slice(5)-1])} · <small>${esc(r.exD)}</small></span><b class="num">${money(r.ex)}</b></div>`).join("");
+  return`<header class="monthbar"><h1><small>Objetivos</small>Metas</h1></header>
+  ${tabs}
+  <section class="summary meta-card"><div><div class="saldo-label">Salário ${y}</div><div class="saldo num">${money(T("ent"))}</div><div class="note">Investido ${money(T("inv"))} · Livre ${money(T("livre"))} · Guardado ${money(T("inv")+T("livre"))}</div></div></section>
+  <section class="card" style="padding:14px 16px"><h3 style="margin:0 0 6px">Holerite</h3>
+   <div class="dk-io-r"><span>Bruto</span><b class="num">${money(P.bruto)}</b></div>
+   <div class="dk-io-r"><span>INSS</span><b class="num">− ${money(P.inss)}</b></div>
+   <div class="dk-io-r"><span>IR</span><b class="num">− ${money(P.ir)}</b></div>
+   ${P.c6?`<div class="dk-io-r"><span>Consignado C6</span><b class="num">− ${money(P.c6)}</b></div>`:""}
+   <div class="dk-io-r"><span>Líquido no holerite</span><b class="num">${money(liq)}</b></div>
+   <div class="dk-io-r"><span>Valores da empresa</span><b class="num">+ ${money(P.empresa)}</b></div>
+   <div class="dk-io-r"><span><b>Total na conta</b></span><b class="num">${money(liq+P.empresa)}</b></div></section>
+  ${ext?`<section class="card" style="padding:14px 16px"><h3 style="margin:0 0 6px">Extras do ano → investimento</h3>${ext}<div class="dk-io-r"><span><b>Total</b></span><b class="num">${money(T("ex"))}</b></div></section>`:""}
+  <section class="card" style="padding:14px 16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Ano ${y}</h3><button class="iconbtn" id="sal-alu" style="width:auto;padding:0 10px;font-size:13px">${semAlu?"Com aluguel":"Sem aluguel"}</button></div>
+   <div class="sim-tab" style="overflow-x:auto;margin-top:8px"><table style="font-size:12px;white-space:nowrap"><thead><tr><th>Mês</th><th>Salário</th><th>Extras</th><th>Fixo</th><th>Parcelas</th><th>Aluguel</th><th>Mensal</th><th>Invest.</th><th>Livre</th><th>Acum.</th></tr></thead><tbody>${tr}<tr><td><b>Total</b></td><td><b>${money(T("sal"))}</b></td><td><b>${money(T("ex"))}</b></td><td><b>${money(T("fx"))}</b></td><td><b>${money(T("par"))}</b></td><td><b>${money(T("alu"))}</b></td><td><b>${money(T("men"))}</b></td><td><b>${money(T("inv"))}</b></td><td><b>${money(T("livre"))}</b></td><td></td></tr></tbody></table></div>
+   <p class="note">${semAlu?"Simulação sem aluguel. ":""}Calculado com os lançamentos do app: Mensal usa o limite de ${money(teto)} (ou o gasto real, se passar). Use ‹ › no mês para trocar o ano.</p></section>`;
+}
 function renderMetas(){
-  const metas=S.config.metas;const m=metas.find(x=>x.id===S.metaTab)||metas[0];
+  const metas=S.config.metas;const m=metas.find(x=>x.id===S.metaTab)||metas[0];const salOn=S.metaTab==="__salario";
   const c=metaCalc(m);const pct=c.meta?Math.min(100,c.guardado/c.meta*100):0;
-  const tabs=`<div class="seg meta-tabs" id="meta-tabs">${metas.map(x=>`<button type="button" data-meta-tab="${esc(x.id)}" class="${x.id===m.id?"on":""}">${esc(x.nome)}</button>`).join("")}</div>`;
+  const tabs=`<div class="seg meta-tabs" id="meta-tabs">${metas.map(x=>`<button type="button" data-meta-tab="${esc(x.id)}" class="${!salOn&&x.id===m.id?"on":""}">${esc(x.nome)}</button>`).join("")}<button type="button" data-meta-tab="__salario" class="${salOn?"on":""}">Salário</button></div>`;
+  if(salOn)return renderSalario(tabs);
   let prevTxt;
   if(!c.meta)prevTxt=`Defina uma meta para ver a previsão.`;
   else if(c.falta<=0)prevTxt=`<b>Meta atingida!</b> Você já passou ${money(c.guardado-c.meta)} do objetivo.`;
@@ -2228,6 +2260,7 @@ app.addEventListener("click",e=>{
   if(t.closest("#sim-open")){simSheet();return}
   if(t.closest("#compra-open")){compraSheet();return}
   if(t.closest("#rel-open")){relatorioSheet();return}
+  if(t.closest("#sal-alu")){S.salSemAlu=!S.salSemAlu;render();return}
   {const bk=t.closest("[data-bycard]");if(bk){byCardSheet(bk.dataset.bycard);return}}
   if(t.closest("#ext-open")||t.closest("#ext-open2")){extratoSheet();return}
   if(t.closest("#comp-open")){compSheet(S.month);return}
