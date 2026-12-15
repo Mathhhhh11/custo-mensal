@@ -562,7 +562,8 @@ function normalize(c){c=JSON.parse(JSON.stringify(c||{}));return{
   cartoes:Array.isArray(c.cartoes)?c.cartoes:[],
   formas:Array.isArray(c.formas)?c.formas:DEFAULT_CONFIG.formas,
   fixos:Array.isArray(c.fixos)?c.fixos:[],
-  teto:c.teto===undefined||c.teto===null?175000:Math.max(0,+c.teto||0),
+  tetoMes:c.tetoMes&&typeof c.tetoMes==="object"?c.tetoMes:{},
+   teto:c.teto===undefined||c.teto===null?175000:Math.max(0,+c.teto||0),
   caixinhas:Array.isArray(c.caixinhas)?c.caixinhas:[],
   guardar:c.guardar&&typeof c.guardar==="object"?c.guardar:{},guardarPadrao:+c.guardarPadrao||0,guardarMeta:c.guardarMeta||"reserva",catLim:c.catLim&&typeof c.catLim==="object"?c.catLim:{},catLimMes:c.catLimMes&&typeof c.catLimMes==="object"?c.catLimMes:{},compart:c.compart&&typeof c.compart==="object"?c.compart:{nome:"Cartão Rosinha",limite:60000,desde:"2026-11"},pagos:c.pagos&&typeof c.pagos==="object"?c.pagos:{},foraDia:Array.isArray(c.foraDia)?c.foraDia:[],dentroDia:Array.isArray(c.dentroDia)?c.dentroDia:[],extraCats:Array.isArray(c.extraCats)?c.extraCats:[],extraLim:+c.extraLim||0,
   metas:Array.isArray(c.metas)&&c.metas.length?c.metas:[{id:"reserva",nome:"Reserva",meta:0,inicial:0,depositos:[]},{id:"casa",nome:"Casa com a Rosinha",meta:0,inicial:0,depositos:[]}]}}
@@ -656,9 +657,10 @@ function buscaHtml(){
     ${n?`<div class="list">${rows.join("")}</div>`:`<div class="empty"><b>Nada encontrado</b>Tente outra palavra${S.buscaTodos?"":" ou veja em Todos os meses"}.</div>`}
     ${S.buscaTodos&&n?`<p class="note">Em "Todos os meses", compras parceladas aparecem uma vez, com o valor total.</p>`:""}</section>`;
 }
-const isDiaADia=i=>i.tipo!=="receita"&&!i.fixo&&!i.parcela&&i.src!=="c"&&!((S.config.foraDia||[]).includes(i.cat))&&(!(S.config.dentroDia||[]).length||S.config.dentroDia.includes(i.cat));
+const tetoOf=ym=>{const m=S.config.tetoMes||{};let v=+S.config.teto||0;for(const k of Object.keys(m).sort())if(k<=ym)v=+m[k];return v};
+const isDiaADia=i=>i.tipo!=="receita"&&i.forma!=="vale"&&!i.fixo&&!i.parcela&&i.src!=="c"&&!((S.config.foraDia||[]).includes(i.cat))&&(!(S.config.dentroDia||[]).length||S.config.dentroDia.includes(i.cat));
 function tetoHtml(items){
-  const teto=+S.config.teto||0;if(!teto)return"";
+  const teto=tetoOf(S.month)||0;if(!teto)return"";
   const gasto=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);
   const resta=teto-gasto,pct=gasto/teto*100;
   const st=pct>=100?"over":pct>=80?"warn":"ok";
@@ -673,7 +675,7 @@ function tetoHtml(items){
 }
 function tetoSheet(){
   const items=monthItems(S.month).filter(isDiaADia).sort((a,b)=>(b.data||"").localeCompare(a.data||""));
-  const teto=+S.config.teto||0,gasto=items.reduce((a,i)=>a+i.valor,0);
+  const teto=tetoOf(S.month)||0,gasto=items.reduce((a,i)=>a+i.valor,0);
   openSheet(`<div class="cat-head"><h3>Mensal</h3></div>
     <div><div class="cat-total num">${money(gasto)}</div><div class="note">de ${money(teto)} em ${ymLabel(S.month)} · compras à vista, sem contas fixas e parcelas</div></div>
     ${items.length?`<div class="list">${items.map(i=>cardItemRow(i,(formaById(i.forma)||{}).nome)).join("")}</div>`:`<div class="empty"><b>Nenhuma compra do dia a dia em ${ymLabel(S.month)}</b></div>`}
@@ -759,7 +761,7 @@ function renderMes(){
   const items=monthItems(S.month);
   const ent=items.filter(i=>i.tipo==="receita").reduce((a,i)=>a+i.valor,0);
   const sai=items.filter(i=>i.tipo!=="receita").reduce((a,i)=>a+i.valor,0);
-  const tetoM=+S.config.teto||0,ddM=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);
+  const tetoM=tetoOf(S.month)||0,ddM=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);
   const resvM=S.month>=ymOf(today())&&tetoM?Math.max(0,tetoM-ddM):0,saldo=ent-sai-resvM;
   const desp=items.filter(i=>i.tipo!=="receita");
   // by forma
@@ -836,7 +838,7 @@ function renderMes(){
 }
 /* ---------- quanto posso gastar (meta + teto + previsão) ---------- */
 function gastarHtml(items){
-  const ym=S.month,c=calcMes(items,ym),teto=+S.config.teto||0,meta=metaGuardarMes(ym);
+  const ym=S.month,c=calcMes(items,ym),teto=tetoOf(S.month)||0,meta=metaGuardarMes(ym);
   const cxm=c.passado?0:caixMensal(S.month);
   const base=c.ent-c.fix-c.par-cxm;            // o que sobra depois de fixos, parcelas e caixinhas
   const orcMeta=base-meta;                      // dia a dia possível cumprindo a meta
@@ -892,7 +894,7 @@ function pesoCat(c){const s=c.id+" "+c.nome;for(const[r,p]of PESO_CAT)if(r.test(
 function limitesMes(ym){const m=S.config.catLimMes||{};return Object.prototype.hasOwnProperty.call(m,ym)?(m[ym]||{}):(S.config.catLim||{})}
 function sugestaoLimites(){
   const sal=S.config.fixos.filter(f=>f.tipo==="receita").reduce((a,f)=>a+(+f.valor||0),0);
-  const base=+S.config.teto||Math.round(sal*0.33);const cats=S.config.categorias;
+  const base=tetoOf(S.month)||Math.round(sal*0.33);const cats=S.config.categorias;
   const tot=cats.reduce((a,c)=>a+pesoCat(c),0)||1,o={};
   for(const c of cats){const p=pesoCat(c);if(p)o[c.id]=Math.max(1000,Math.round(base*p/tot/1000)*1000)}
   return o;
@@ -909,7 +911,7 @@ function limitesHtml(items){
   <p class="note">${zero.length?`Sem gasto ainda: ${esc(zero.map(r=>catById(r.k).nome+" ("+money(r.lim).replace(/,00$/,"")+")").join(", "))}. `:""}Só compras à vista do dia a dia, sem fixos e parcelas.${fr>0&&fr<1?" O tracinho marca onde você deveria estar hoje.":""}</p></section>`;
 }
 function limSheet(){
-  const ym=S.month,atual=limitesMes(ym),sug=sugestaoLimites(),g=gastoDiaPorCat(monthItems(ym)),teto=+S.config.teto||0;
+  const ym=S.month,atual=limitesMes(ym),sug=sugestaoLimites(),g=gastoDiaPorCat(monthItems(ym)),teto=tetoOf(S.month)||0;
   const cats=S.config.categorias.filter(c=>pesoCat(c)>0||+atual[c.id]>0||g[c.id]>0);
   const temMes=Object.prototype.hasOwnProperty.call(S.config.catLimMes||{},ym);
   openSheet(`<h3>Limites por categoria · ${esc(ymLabel(ym))}</h3>
@@ -935,7 +937,7 @@ function limSheet(){
 function ritmoHtml(items){
   const ym=S.month,hoje=today();if(ym!==ymOf(hoje))return"";
   const c=calcMes(items,ym);if(c.dia<3)return"";
-  const fr=c.dia/c.nd,teto=+S.config.teto||0,alertas=[];let tetoTxt="",over=false;
+  const fr=c.dia/c.nd,teto=tetoOf(S.month)||0,alertas=[];let tetoTxt="",over=false;
   if(teto){const u=c.dd/teto;if(u>=fr+0.15&&u>=0.3){over=u>=1;const dias=c.rest+1,pd=Math.floor((teto-c.dd)/dias);
     tetoTxt=`Hoje é dia ${c.dia} de ${c.nd} (${Math.round(fr*100)}% do mês) e você já usou <b>${Math.round(u*100)}% do teto</b> do dia a dia. ${u>=1?`Passou ${money(c.dd-teto)} do teto.`:`Para fechar no teto: <b class="num">${money(pd)}/dia</b>.`}`}}
   const L=limitesMes(ym),g=gastoDiaPorCat(items);
@@ -1202,7 +1204,7 @@ function resumoHtml(){
   const tOntem=ls.reduce((a,l)=>a+(+l.valor||0),0),byC={};
   for(const l of ls){const k=l.cat||"outros";byC[k]=(byC[k]||0)+(+l.valor||0)}
   const cats=Object.entries(byC).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>esc((catById(k)||{nome:"Outros"}).nome)+" "+money(v)).join(" · ");
-  const teto=+S.config.teto||0,gasto=monthItems(S.month).filter(isDiaADia).reduce((a,i)=>a+i.valor,0);
+  const teto=tetoOf(S.month)||0,gasto=monthItems(S.month).filter(isDiaADia).reduce((a,i)=>a+i.valor,0);
   const fim=new Date(d0.getFullYear(),d0.getMonth()+1,0).getDate(),dia=d0.getDate(),dias=fim-dia+1;
   const resta=teto-gasto,porDia=dias>0?Math.floor(resta/dias):0,ideal=teto*(dia-1)/fim;
   const st=!teto?"":gasto>teto?"over":gasto>ideal*1.1?"warn":"ok";
@@ -1270,10 +1272,10 @@ function renderDesk(){
   return`<div class="dk">${deskSide()}<main class="dk-main">
   <header class="dk-top"><div class="dk-month"><button class="iconbtn" id="prev" aria-label="Mês anterior">‹</button><label class="dk-mpick" title="Escolher mês"><h1>${esc(MESES[+ym.slice(5)-1])} <span>${ym.slice(0,4)}</span></h1><span class="dk-caret">▾</span><input type="month" id="dk-mpick" value="${ym}" aria-label="Escolher mês e ano"></label>${ym!==ymOf(today())?`<button class="iconbtn dk-hoje" id="dk-hoje" title="Voltar para o mês atual">Hoje</button>`:""}<button class="iconbtn" id="next" aria-label="Próximo mês">›</button></div>
     <div class="dk-acts"><span class="status ${st.cls}" id="syncpill"><span class="sdot"></span><span id="synctext">${esc(st.t)}</span></span><button class="btn dk-add" id="dk-add">+ Adicionar gasto</button></div></header>
-  ${(()=>{const now=today(),cur=ym===ymOf(now),fim=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),dRest=cur?Math.max(1,fim-+now.slice(8,10)+1):0,resta=ent-tot-inv,pct=ent?tot/ent*100:0,teto=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);return`<section class="dk-box dk-hero"><div class="hero-row"><div><small>Gastei no mês</small><b class="num">${money(tot)}</b></div><div><small>Ainda tenho</small><b class="num ${resta<0?"neg":"ok"}">${money(resta)}</b></div></div><span class="hero-bar"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><div class="hero-sub">${Math.round(pct)}% de ${money(ent)} que entraram${cur&&resta>0?` · ~${money(Math.floor(resta/dRest))}/dia nos ${dRest} dias que faltam`:""}</div>${teto?`<div class="hero-sub">Mensal: <b>${money(dd)}</b> de ${money(teto)} · ${dd<=teto?"resta "+money(teto-dd):"passou "+money(dd-teto)}</div>`:""}</section>`})()}<div class="dk-grid"><div class="dk-left">
+  ${(()=>{const now=today(),cur=ym===ymOf(now),fim=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate(),dRest=cur?Math.max(1,fim-+now.slice(8,10)+1):0,resta=ent-tot-inv,pct=ent?tot/ent*100:0,teto=tetoOf(S.month)||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);return`<section class="dk-box dk-hero"><div class="hero-row"><div><small>Gastei no mês</small><b class="num">${money(tot)}</b></div><div><small>Ainda tenho</small><b class="num ${resta<0?"neg":"ok"}">${money(resta)}</b></div></div><span class="hero-bar"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><div class="hero-sub">${Math.round(pct)}% de ${money(ent)} que entraram${cur&&resta>0?` · ~${money(Math.floor(resta/dRest))}/dia nos ${dRest} dias que faltam`:""}</div>${teto?`<div class="hero-sub">Mensal: <b>${money(dd)}</b> de ${money(teto)} · ${dd<=teto?"resta "+money(teto-dd):"passou "+money(dd-teto)}</div>`:""}</section>`})()}<div class="dk-grid"><div class="dk-left">
     <section class="dk-box dk-gasto"><div class="dk-g1"><div><h3>Gasto do mês</h3><div class="dk-big num">${money(tot)}</div>
       <div class="dk-sub">${ant?`<b class="${pct>0?"up":"down"}">${pct>0?"▲":"▼"} ${Math.abs(pct)}%</b> em relação a ${esc(MESES[+addM(ym,-1).slice(5)-1].toLowerCase())} (${money(ant)})`:"&nbsp;"}</div>
-      <div class="dk-io"><button id="ext-open" class="dk-io-r"><span>Entradas</span><b class="num">${money(ent)} ›</b></button>${(()=>{const desp=items.filter(i=>i.tipo!=="receita"&&i.src!=="c");const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));const fxv=desp.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest").reduce((a,i)=>a+i.valor,0);const alu=desp.filter(i=>i.fixo&&isAlu(i)).reduce((a,i)=>a+i.valor,0);const pv=desp.filter(i=>i.parcela).reduce((a,i)=>a+i.valor,0);const tt=+S.config.teto||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);const R=(l,v,c)=>`<div class="dk-io-r"><span>${l}</span><b class="num ${c||""}">${v}</b></div>`;const B=(k,l,v)=>`<button class="dk-io-r" data-bycard="${k}"><span>${l}</span><b class="num">${v} ›</b></button>`;const iv=desp.filter(i=>i.fixo&&i.cat==="invest").reduce((a,i)=>a+i.valor,0);return B("fixo","Fixo",money(fxv))+B("par","Total parcelas",money(pv))+(iv?R("Investimento",money(iv)):"")+`<button id="teto-open" class="dk-io-r"><span>Mensal</span><b class="num ${tt&&dd>tt?"neg":""}">${money(dd)} / ${money(tt)} ›</b></button>`+(alu?R("Aluguel",money(alu)):"")})()}<div class="dk-io-r"><span>Pendente</span><b class="num ${ent-tot-inv<0?"neg":"ok"}">${money(ent-tot-inv)}</b></div></div></div>
+      <div class="dk-io"><button id="ext-open" class="dk-io-r"><span>Entradas</span><b class="num">${money(ent)} ›</b></button>${(()=>{const desp=items.filter(i=>i.tipo!=="receita"&&i.src!=="c");const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));const fxv=desp.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest").reduce((a,i)=>a+i.valor,0);const alu=desp.filter(i=>i.fixo&&isAlu(i)).reduce((a,i)=>a+i.valor,0);const pv=desp.filter(i=>i.parcela).reduce((a,i)=>a+i.valor,0);const tt=tetoOf(S.month)||0,dd=items.filter(isDiaADia).reduce((a,i)=>a+i.valor,0);const R=(l,v,c)=>`<div class="dk-io-r"><span>${l}</span><b class="num ${c||""}">${v}</b></div>`;const B=(k,l,v)=>`<button class="dk-io-r" data-bycard="${k}"><span>${l}</span><b class="num">${v} ›</b></button>`;const iv=desp.filter(i=>i.fixo&&i.cat==="invest").reduce((a,i)=>a+i.valor,0);return B("fixo","Fixo",money(fxv))+B("par","Total parcelas",money(pv))+(iv?R("Investimento",money(iv)):"")+`<button id="teto-open" class="dk-io-r"><span>Mensal</span><b class="num ${tt&&dd>tt?"neg":""}">${money(dd)} / ${money(tt)} ›</b></button>`+(alu?R("Aluguel",money(alu)):"")})()}<div class="dk-io-r"><span>Pendente</span><b class="num ${ent-tot-inv<0?"neg":"ok"}">${money(ent-tot-inv)}</b></div></div></div>
       <div class="dk-year"><small>Gasto por mês em ${y} · média ${money(media)}</small><div class="dk-bars">${barras}</div></div></div>
       <div class="dk-stack"><i style="flex:${fx};background:var(--c0)"></i><i style="flex:${par};background:var(--c1)"></i><i style="flex:${av};background:var(--free)"></i></div>
       <div class="dk-leg"><div data-dkleg="fx"><span style="background:var(--c0)"></span>Fixos<b class="num">${money(fx)}</b><small>${P(fx)}% do mês</small></div><div data-dkleg="par"><span style="background:var(--c1)"></span>Parcelas<b class="num">${money(par)}</b><small>${P(par)}% do mês</small></div><div data-dkleg="card"><span style="background:var(--pos)"></span>Mensal<b class="num">${money(noCard)}</b><small>${P(noCard)}% do mês</small></div></div></section>
@@ -1309,7 +1311,7 @@ function extratoSheet(){
   const E=sum(ent),I=sum(inv),F=sum(fix),P=sum(par),D=sum(dia),SAI=I+F+P+D,res=E-SAI;
   const byC={};for(const i of dia){const k=i.cat||"outros";(byC[k]=byC[k]||[]).push(i)}
   const cats=Object.entries(byC).map(([k,a])=>[k,a.sort((x,y)=>(y.data||"").localeCompare(x.data||"")),sum(a)]).sort((a,b)=>b[2]-a[2]);
-  const teto=+S.config.teto||0;
+  const teto=tetoOf(S.month)||0;
   const pc=v=>E?Math.round(v/E*100)+"%":"";
   const lista=(arr,f)=>arr.length?`<div class="list">${arr.map(i=>cardItemRow(i,f?f(i):(formaById(i.forma)||{}).nome)).join("")}</div>`:"";
   const sec=(t,v,extra)=>`<div class="ext-sec"><h2>${t}</h2><b class="num">${money(v)}${extra?` <span class="note">${extra}</span>`:""}</b></div>`;
@@ -1347,7 +1349,7 @@ function renderPainel(){
   const hoje=ymOf(today());
   const sal=S.config.fixos.find(f=>f.id==="salario")||S.config.fixos.find(f=>f.tipo==="receita");
   let ini=addM(hoje,-2);if(sal&&sal.desde&&sal.desde>ini)ini=sal.desde;
-  const N=12,teto=+S.config.teto||0;
+  const N=12,teto=tetoOf(S.month)||0;
   const sum=a=>a.reduce((s,i)=>s+i.valor,0);
   const meses=Array.from({length:N},(_,k)=>{const ym=addM(ini,k),its=monthItems(ym);
     const desp=its.filter(i=>i.tipo!=="receita");
@@ -1446,7 +1448,7 @@ return`<header class="monthbar"><h1><small>Para onde vai o dinheiro</small>Paine
 }
 /* ---------- sequência no teto ---------- */
 function sequenciaTeto(){
-  const teto=+S.config.teto||0;if(!teto)return null;
+  const teto=tetoOf(S.month)||0;if(!teto)return null;
   const gastoDia={};let ini=null;
   for(const l of S.lanc){if(l.tipo==="receita"||!l.data||(+l.parcelas||1)>1)continue;gastoDia[l.data]=(gastoDia[l.data]||0)+l.valor;
     if(l.criado&&l.criado.slice(0,10)<=l.data&&(!ini||l.data<ini))ini=l.data}
@@ -1597,7 +1599,7 @@ function previsaoHtml(items){
   const desp=items.filter(i=>i.tipo!=="receita");
   const ent=sum(items.filter(i=>i.tipo==="receita")),fix=sum(desp.filter(i=>i.fixo)),par=sum(desp.filter(i=>i.parcela&&!i.fixo));
   const dds=desp.filter(isDiaADia),dd=sum(dds),grandes=dds.filter(i=>i.valor>15000),ritmo=Math.round((dd-sum(grandes))/dia),projDia=dd+ritmo*rest;
-  const res=ent-fix-par-projDia,teto=+S.config.teto||0;
+  const res=ent-fix-par-projDia,teto=tetoOf(S.month)||0;
   const porDiaTeto=rest>0?Math.max(0,Math.floor((teto-dd)/rest)):0,porDiaZero=rest>0?Math.floor((ent-fix-par-dd)/rest):0;
   const st=res<0?"over":teto&&projDia>teto?"warn":"ok";
   return`<section class="prev ${st}" aria-label="Previsão do mês">
@@ -1626,7 +1628,7 @@ function dkLegSheet(k){const ym=S.month,cards=S.config.cartoes.map(c=>c.id);
     <button class="btn ghost" id="lg-close" style="width:100%">Fechar</button>`,root=>root.querySelector("#lg-close").addEventListener("click",closeSheet))}
 function calHtml(){
   const ym=S.month,[y,m]=ym.split("-").map(Number),nd=new Date(y,m,0).getDate(),ini=new Date(y,m-1,1).getDay();
-  const hoje=today(),teto=+S.config.teto||0,tetoDia=teto?Math.round(teto/nd):0;
+  const hoje=today(),teto=tetoOf(S.month)||0,tetoDia=teto?Math.round(teto/nd):0;
   const porDia={},vistaDia={};
   for(const l of S.lanc){if(l.tipo==="receita"||!l.data||l.data.slice(0,7)!==ym)continue;const v=gastoDoLanc(l);porDia[l.data]=(porDia[l.data]||0)+v;if(!(+l.parcelas>1))vistaDia[l.data]=(vistaDia[l.data]||0)+l.valor}
   const vals=Object.values(porDia),max=Math.max(1,...vals),tot=vals.reduce((a,b)=>a+b,0);
@@ -1691,12 +1693,12 @@ function renderSalario(tabs){
   const _d=new Date();if(!S.salAno)S.salAno=_d.getMonth()===11?_d.getFullYear()+1:_d.getFullYear();const y=String(S.salAno),semAlu=!!S.salSemAlu,P=S.config.salarioPlano||{bruto:880000,inss:98809,ir:123955,empresa:124490,c6:0};
   const liq=P.bruto-P.inss-P.ir-(P.c6||0);
   const isAlu=i=>/aluguel/i.test(((catById(i.cat)||{}).nome||"")+" "+(i.desc||"")+" "+(i.nome||""));
-  const teto=+S.config.teto||0,sum=a=>a.reduce((x,i)=>x+i.valor,0);
+  const teto=tetoOf(S.month)||0,sum=a=>a.reduce((x,i)=>x+i.valor,0);
   const rows=[];for(let m=1;m<=12;m++){const ym=y+"-"+String(m).padStart(2,"0");const it=monthItems(ym);
     const rec=it.filter(i=>i.tipo==="receita"),desp=it.filter(i=>i.tipo!=="receita"&&i.src!=="c");
-    const sal=sum(rec.filter(i=>i.fixo)),exL=rec.filter(i=>!i.fixo),ex=sum(exL);
+    const sal=sum(rec.filter(i=>i.fixo&&i.forma!=="vale")),exL=rec.filter(i=>!i.fixo),ex=sum(exL);
     const fx=sum(desp.filter(i=>i.fixo&&!isAlu(i)&&i.cat!=="invest")),alu=semAlu?0:sum(desp.filter(i=>i.fixo&&isAlu(i))),par=sum(desp.filter(i=>i.parcela)),inv=sum(desp.filter(i=>i.fixo&&i.cat==="invest"));
-    const dd=sum(it.filter(isDiaADia)),men=Math.max(teto,dd);
+    const dd=sum(it.filter(isDiaADia)),men=Math.max(tetoOf(ym),dd);
     rows.push({ym,sal,ex,exD:exL.map(i=>i.desc).join(", "),ent:sal+ex,fx,par,alu,men,inv,livre:sal+ex-fx-par-alu-men-inv})}
   const T=k=>rows.reduce((a,r)=>a+r[k],0);let ac=0;
   const tr=rows.map(r=>{ac+=r.livre;return`<tr><td>${esc(MESES[+r.ym.slice(5)-1].slice(0,3))}</td><td>${money(r.sal)}</td><td title="${esc(r.exD)}">${r.ex?money(r.ex):"—"}</td><td>${money(r.fx)}</td><td>${money(r.par)}</td><td>${r.alu?money(r.alu):"—"}</td><td>${money(r.men)}</td><td>${money(r.inv)}</td><td class="${r.livre<0?"negtxt":""}"><b>${money(r.livre)}</b></td><td>${money(ac)}</td></tr>`}).join("");
@@ -1790,7 +1792,7 @@ function compraSheet(){
     <div id="c-res"></div>
     <button class="btn ghost" id="c-close" style="width:100%">Fechar</button>`,root=>{
     const $=s=>root.querySelector(s);
-    const teto=+S.config.teto||0;
+    const teto=tetoOf(S.month)||0;
     const tetoRest=ym=>{if(ym<hoje)return 0;if(ym>hoje)return teto;const g=monthItems(ym).filter(isDiaADia).reduce((a,i)=>a+i.valor,0);return Math.max(0,teto-g)};
     const livre=ym=>sobraMes(ym)-tetoRest(ym);
     const renda=ym=>monthItems(ym).filter(i=>i.tipo==="receita").reduce((a,i)=>a+i.valor,0);
@@ -1919,7 +1921,7 @@ function renderAjustes(){
     <button class="add" id="addcard">+ Cartão</button></section>
   <section class="block"><h2>Teto do dia a dia</h2>
     <p class="note">Quanto você quer gastar por mês com compras à vista (fora contas fixas e parcelas). Deixe 0 para esconder a barra.</p>
-    <div class="list"><div class="set-row lim"><span>Teto mensal</span><input class="inp num" id="teto-val" data-teto="1" value="${esc(centsToInput(+S.config.teto||0))}" inputmode="decimal" placeholder="0,00" aria-label="Teto mensal do dia a dia"></div></div></section>
+    <div class="list"><div class="set-row lim"><span>Teto mensal</span><input class="inp num" id="teto-val" data-teto="1" value="${esc(centsToInput(tetoOf(S.month)||0))}" inputmode="decimal" placeholder="0,00" aria-label="Teto mensal do dia a dia"></div></div></section>
   <section class="block"><h2>Limites de crédito</h2>
     <p class="note">O app desconta deste limite as compras e parcelas em aberto. Deixe em branco onde não houver limite.</p>
     <div class="list">${allFormas().map(f=>`<div class="set-row lim"><span>${esc(f.nome)}</span>
@@ -2334,7 +2336,7 @@ function relatorioTxt(ym){
   if(ent)L.push(`Renda usada: ${pct(sai,ent)}`);
   const ant=addM(ym,-1),saiAnt=sum(monthItems(ant).filter(i=>i.tipo!=="receita"));
   if(saiAnt){const d=sai-saiAnt;L.push(`Saídas vs ${MESES[+ant.slice(5)-1].toLowerCase()}: ${d>0?"+":d<0?"−":""}${money(Math.abs(d))} (${d>=0?"+":"−"}${Math.abs(Math.round(d/saiAnt*100))}%)`)}
-  const teto=+S.config.teto||0;
+  const teto=tetoOf(S.month)||0;
   if(teto){const g=sum(desp.filter(isDiaADia));L.push("",`*Mensal:* ${money(g)} de ${money(teto)} · ${g>teto?"passou "+money(g-teto):"sobram "+money(teto-g)}`)}
   const byC={};for(const i of desp){const k=i.cat||"outros";byC[k]=(byC[k]||0)+i.valor}
   const cats=Object.entries(byC).sort((a,b)=>b[1]-a[1]);
